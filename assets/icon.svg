@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2B86F7"/>
+      <stop offset="100%" stop-color="#1557B0"/>
+    </linearGradient>
+    <linearGradient id="cover" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EFF5FF"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34C76A"/>
+      <stop offset="100%" stop-color="#1B9E4B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Minimalist rounded app tile -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)"/>
+
+  <!-- Subtle shadow under the book -->
+  <rect x="142" y="120" width="242" height="296" rx="28" fill="#0B3269" opacity="0.24"/>
+
+  <!-- Miniature hardcover book -->
+  <rect x="135" y="106" width="242" height="296" rx="28" fill="url(#cover)"/>
+
+  <!-- Left spine band -->
+  <path d="M163 106 H188 V402 H163 A28 28 0 0 1 135 374 V134 A28 28 0 0 1 163 106 Z" fill="#D5E5FF"/>
+  <rect x="186" y="106" width="5" height="296" fill="#B5D0F8"/>
+
+  <!-- Minimalist page recess along the bottom edge -->
+  <rect x="147" y="346" width="218" height="42" rx="15" fill="#DCE8FA"/>
+  <rect x="155" y="354" width="204" height="26" rx="10" fill="#FFFFFF"/>
+  <line x1="168" y1="367" x2="346" y2="367" stroke="#C6D9F5" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Minimalist cover lines -->
+  <rect x="220" y="176" width="120" height="18" rx="9" fill="#1A73E8"/>
+  <rect x="220" y="212" width="84" height="14" rx="7" fill="#8AB4F8"/>
+
+  <!-- Emerald bookmark ribbon (subtle nod to White List) -->
+  <path d="M294 354 H330 V420 L312 406 L294 420 Z" fill="url(#ribbon)"/>
+</svg>
