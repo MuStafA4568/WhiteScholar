@@ -7,6 +7,10 @@ on:
         description: "GitHub Release tag to attach DMG files to"
         required: false
         default: "v1.0.0"
+      target_arch:
+        description: "Architectures to build (all, arm64, x86_64)"
+        required: false
+        default: "all"
   push:
     tags:
       - "v*"
@@ -18,11 +22,12 @@ jobs:
   build-macos:
     name: Build macOS (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.target_arch == 'all' || github.event.inputs.target_arch == matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-latest
             arch: arm64
           - runner: macos-15-intel
             arch: x86_64
