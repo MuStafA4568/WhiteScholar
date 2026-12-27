@@ -31,7 +31,8 @@ def main() -> int:
     app.setApplicationName("WhiteScholar")
     app.setOrganizationName("WhiteScholar")
 
-    for name in ("icon.ico", "icon.png"):
+    icon_candidates = ("icon.ico", "icon.png") if sys.platform == "win32" else ("icon.png", "icon.icns", "icon.ico")
+    for name in icon_candidates:
         icon_path = resource_path("assets", name)
         if os.path.exists(icon_path):
             app.setWindowIcon(QIcon(icon_path))

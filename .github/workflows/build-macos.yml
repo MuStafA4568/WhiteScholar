@@ -1,0 +1,160 @@
+name: Build macOS Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach DMG files to"
+        required: false
+        default: "v1.0.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Generate native macOS .icns icon
+        run: |
+          mkdir -p assets/icon.iconset
+          sips -z 16 16     assets/icon.png --out assets/icon.iconset/icon_16x16.png
+          sips -z 32 32     assets/icon.png --out assets/icon.iconset/icon_16x16@2x.png
+          sips -z 32 32     assets/icon.png --out assets/icon.iconset/icon_32x32.png
+          sips -z 64 64     assets/icon.png --out assets/icon.iconset/icon_32x32@2x.png
+          sips -z 128 128   assets/icon.png --out assets/icon.iconset/icon_128x128.png
+          sips -z 256 256   assets/icon.png --out assets/icon.iconset/icon_128x128@2x.png
+          sips -z 256 256   assets/icon.png --out assets/icon.iconset/icon_256x256.png
+          sips -z 512 512   assets/icon.png --out assets/icon.iconset/icon_256x256@2x.png
+          sips -z 512 512   assets/icon.png --out assets/icon.iconset/icon_512x512.png
+          sips -z 1024 1024 assets/icon.png --out assets/icon.iconset/icon_512x512@2x.png
+          iconutil -c icns assets/icon.iconset -o assets/icon.icns
+          rm -rf assets/icon.iconset
+
+      - name: Build WhiteScholar.app with PyInstaller
+        run: |
+          python -m PyInstaller \
+            --onedir \
+            --windowed \
+            --clean \
+            --noconfirm \
+            --name WhiteScholar \
+            --icon "assets/icon.icns" \
+            --osx-bundle-identifier "org.whitescholar.app" \
+            --add-data "assets:assets" \
+            --add-data "data/seed_whitelist.json:data" \
+            --collect-data certifi \
+            --hidden-import openpyxl.cell._writer \
+            --exclude-module tkinter \
+            --exclude-module unittest \
+            --exclude-module pytest \
+            --exclude-module PyQt6.QtWebEngineCore \
+            --exclude-module PyQt6.QtWebEngineWidgets \
+            --exclude-module PyQt6.QtMultimedia \
+            --exclude-module PyQt6.QtBluetooth \
+            --exclude-module PyQt6.QtQuick \
+            --exclude-module PyQt6.QtQml \
+            --exclude-module PyQt6.Qt3DCore \
+            --exclude-module PyQt6.QtDesigner \
+            --exclude-module PyQt6.QtSql \
+            --exclude-module PyQt6.QtTest \
+            --exclude-module PyQt6.QtNetwork \
+            --exclude-module PyQt6.QtSvg \
+            --exclude-module PyQt6.QtPdf \
+            run.py
+
+      - name: Ad-hoc sign app bundle
+        run: |
+          codesign --force --deep --sign - "dist/WhiteScholar.app"
+          codesign --verify --deep --strict "dist/WhiteScholar.app"
+
+      - name: Smoke test bundled app
+        run: |
+          QT_QPA_PLATFORM=offscreen "dist/WhiteScholar.app/Contents/MacOS/WhiteScholar" &
+          APP_PID=$!
+          sleep 5
+          if ! kill -0 "$APP_PID" 2>/dev/null; then
+            echo "ERROR: WhiteScholar.app exited prematurely!"
+            exit 1
+          fi
+          kill "$APP_PID" 2>/dev/null || true
+          test -f "$HOME/Library/Application Support/WhiteScholar/whitescholar.db"
+          python -c "import sqlite3, os; c=sqlite3.connect(os.path.expanduser('~/Library/Application Support/WhiteScholar/whitescholar.db')); n=c.execute('SELECT COUNT(*) FROM journals').fetchone()[0]; print('Seeded journals in macOS APP DB:', n); assert n >= 300"
+
+      - name: Package DMG installer
+        id: pkg
+        run: |
+          TAG="${{ github.event.inputs.release_tag || github.ref_name }}"
+          if [[ ! "$TAG" =~ ^v ]]; then TAG="v1.0.0"; fi
+          DMG_NAME="WhiteScholar-${TAG}-macOS-${{ matrix.arch }}.dmg"
+          echo "dmg_name=$DMG_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          STAGE="dist/dmg_stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -R "dist/WhiteScholar.app" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+
+          cat > "$STAGE/ИНСТРУКЦИЯ.txt" <<'EOF'
+          WhiteScholar для macOS
+          ======================
+
+          1. Перетащите WhiteScholar.app в папку Applications (Программы).
+          2. Запустите WhiteScholar из Launchpad или папки «Программы».
+
+          Если macOS покажет предупреждение «не удаётся открыть, так как разработчик не проверен»:
+          - способ 1: нажмите правой кнопкой на WhiteScholar -> «Открыть» -> «Открыть»;
+          - способ 2: выполните в Терминале:
+              xattr -cr /Applications/WhiteScholar.app
+
+          Данные пользователя хранятся в:
+            ~/Library/Application Support/WhiteScholar/whitescholar.db
+          EOF
+
+          hdiutil create -volname "WhiteScholar" -srcfolder "$STAGE" -ov -format UDZO "dist/$DMG_NAME"
+          rm -rf "$STAGE"
+          ls -lh "dist/$DMG_NAME"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.dmg_name }}
+          path: dist/${{ steps.pkg.outputs.dmg_name }}
+
+      - name: Attach DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/${{ steps.pkg.outputs.dmg_name }}" --clobber
+          else
+            echo "Release $TAG not found; skipping upload (artifact still available)."
+          fi

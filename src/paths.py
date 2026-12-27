@@ -24,21 +24,31 @@ def user_data_dir() -> str:
     """
     Папка для пользовательской БД (whitescholar.db):
     - В режиме разработки: <проект>/data
-    - В собранном EXE: %APPDATA%/WhiteScholar (если недоступно — рядом с EXE/data)
+    - В собранном Windows EXE: %APPDATA%/WhiteScholar
+    - В собранном macOS APP: ~/Library/Application Support/WhiteScholar
+    - Резервный вариант: <папка с исполняемым файлом>/data
     """
     if not is_frozen():
         d = os.path.join(app_base_dir(), "data")
         os.makedirs(d, exist_ok=True)
         return d
 
-    appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
-    if appdata:
-        d = os.path.join(appdata, "WhiteScholar")
+    if sys.platform == "darwin":
+        d = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "WhiteScholar")
         try:
             os.makedirs(d, exist_ok=True)
             return d
         except OSError:
             pass
+    else:
+        appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
+        if appdata:
+            d = os.path.join(appdata, "WhiteScholar")
+            try:
+                os.makedirs(d, exist_ok=True)
+                return d
+            except OSError:
+                pass
 
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     d = os.path.join(exe_dir, "data")
