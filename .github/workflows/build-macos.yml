@@ -19,18 +19,30 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        run: |
+          TARGET="${{ github.event.inputs.target_arch || 'all' }}"
+          if [ "$TARGET" = "arm64" ]; then
+            echo 'matrix=[{"runner":"macos-latest","arch":"arm64"}]' >> "$GITHUB_OUTPUT"
+          elif [ "$TARGET" = "x86_64" ]; then
+            echo 'matrix=[{"runner":"macos-15-intel","arch":"x86_64"}]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=[{"runner":"macos-latest","arch":"arm64"},{"runner":"macos-15-intel","arch":"x86_64"}]' >> "$GITHUB_OUTPUT"
+          fi
+
   build-macos:
     name: Build macOS (${{ matrix.arch }})
+    needs: plan
     runs-on: ${{ matrix.runner }}
-    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.target_arch == 'all' || github.event.inputs.target_arch == matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-latest
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     steps:
       - name: Checkout repository
